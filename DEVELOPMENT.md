@@ -8,7 +8,7 @@ GYMLOG は Capacitor を利用した Android アプリです。アプリ本体�
 
 - App ID: `com.wassanborn72.gymlog`
 - App name: `GYMLOG`
-- Current version: `1.2.0`
+- Current version: `1.3.0`
 - Web directory: `www`
 - Capacitor: 8.x
 - Android プロジェクトはビルド時に生成
@@ -70,8 +70,8 @@ GitHub Actions の **Build Android Release** を手動実行すると、署名�
 
 現在の出力ファイル:
 
-- `GYMLOG-v1.2.0.apk`: Android 端末への直接インストール用
-- `GYMLOG-v1.2.0.aab`: Google Play 配布用
+- `GYMLOG-v1.3.0.apk`: Android 端末への直接インストール用
+- `GYMLOG-v1.3.0.aab`: Google Play 配布用
 
 ビルド完了後、Actions artifact に保存するとともに GitHub Release に公開します。
 
@@ -134,3 +134,20 @@ versionCode は 2、versionName は 1.1.0 です。package.json、README、生�
 検証: `python tests/check_ui.py` と `python tests/check_templates.py`。後者はメニューごとのコピー、同名メニュー、旧メニュー、旧履歴、下書きの日付切り替え、JSON書き出し・復元、320／360／412px の単位欄とボタン、保存ボタンと固定タイマーの配置を確認します。
 
 v1.2.0 のリリースは `versionCode 3`、`versionName 1.2.0`。ワークフロー内の出力名・Releaseタグ・タイトルとREADMEを同じバージョンに揃え、v1.1.0との署名証明書の一致も公開前に検証します。
+
+
+## v1.3.0：複数メニュー・セット入力
+
+- 種目エントリに `templateId` / `templateName` を保持し、同日・複数メニューの所属を区別します。履歴には `templates: [{id,name}]` と従来どおり `exercises` を保存します。1メニューだけの場合は旧形式の `templateId` / `templateName` も残します。
+- `drafts[date]` は配列のまま維持し、`draftMenus[date]` にメニュー一覧を保存します。新フィールドのない旧下書きは `draftTemplates[date]` から所属を読み取ります。`draftMenus` が既にある場合、メニューのない手動追加種目には所属を付けません。旧履歴は読み取り時に旧トップレベルのメニュー情報を参照し、破壊的に移行しません。
+- 同一メニューIDは重複して追加しません。同じ種目が別メニューに含まれる場合は独立したエントリを保持し、コピー元は所属メニューIDと種目IDで照合します。メニュー内の同じ種目の重複は出現順でも照合します。前回のメニュー記録にない種目をさらに古い記録から補いません。
+- 日付別の単位指定を `draftUnits[date]` に種目ID（ない旧種目は名称）で保存します。明示的な変更時に同日の同種目すべてへ適用し、追加セット・追加メニュー・前回コピーにも指定済み単位を優先します。前回値を初めてコピーする場合はコピー元の単位を採用します。数値は換算しません。過去の保存済み履歴は編集対象日を保存し直さない限り変更しません。
+- 上のセットからのコピーは `weight` または `reps` のみ変更し、空欄・0もそのままコピーします。
+- 数値入力のDOM順に連番tabIndexを設定し、Enter／Tabを重量→回数→次の重量へ進めます。Shift+Tabは逆順です。各入力に `enterkeyhint` を指定し、最終欄ではdoneを使います。単位・メモなどは数値入力の後のキーボード順にも残し、タップ操作も維持します。実機IMEのNext動作は別途確認が必要です。
+- 入力はinputイベントで直ちに下書き保存し、フォーカス移動時に文字を失わないようにしています。App ID、ironlog-v1、JSONバックアップversion 1、署名方式は維持します。
+
+`python tests/check_multi_menus.py` を追加しました。従来の2本と合わせて、ActionsのverifyジョブでPlaywright / Chromiumを使い、複数メニューの追加・履歴・前回値、上の行コピー、入力順、単位変更・再起動・日付分離、旧データ、バックアップ、狭い画面の表示を確認します。環境にchromiumがない場合はPlaywright同梱ブラウザを使います。
+
+### ビルド・公開
+
+v1.3.0はversionCode 4、versionName 1.3.0です。PR時はverifyのみ実行します。mainのpackage.json変更時はverify成功後に既存のRepository Secretsを使ったreleaseジョブを実行し、v1.2.0と署名が一致することを確認してAPK/AABを公開します。従来のworkflow_dispatchもmainで使用できます。新規ブラウザテストが成功するまで署名・公開処理は開始しません。
