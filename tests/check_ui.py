@@ -1,9 +1,10 @@
 import json
+import shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+    browser=p.chromium.launch(executable_path=shutil.which('chromium') or p.chromium.executable_path,headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':360,'height':800})
     errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)))
@@ -62,3 +63,4 @@ with sync_playwright() as p:
     assert 'drafts' in json.loads(page.evaluate('localStorage.getItem("ironlog-v1")'))
     browser.close()
 print('PASS: legacy data, notes persistence, history modes, timer controls, safe area at 320/360/412px, save button clearance, older backup restore')
+
